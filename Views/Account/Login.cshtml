@@ -1,0 +1,63 @@
+﻿@model RVASS.ViewModels.LoginViewModel
+
+<div class="container mt-5">
+
+    <div class="row justify-content-center">
+
+        <div class="col-md-4">
+
+            <div class="card shadow">
+
+                <div class="card-body">
+
+                    <h2 class="text-center mb-4">
+                        Login
+                    </h2>
+
+                    <form method="post">
+
+                        <div class="mb-3">
+
+                            <input class="form-control"
+                                   type="email"
+                                   name="Email"
+                                   placeholder="Email" />
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <input class="form-control"
+                                   type="password"
+                                   name="Password"
+                                   placeholder="Password" />
+
+                        </div>
+
+                        <button class="btn btn-primary w-100"
+                                type="submit">
+
+                            Login
+
+                        </button>
+
+                    </form>
+
+                    <br />
+
+                    @if (ViewBag.Error != null)
+                    {
+                        <div class="alert alert-danger">
+                            @ViewBag.Error
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
