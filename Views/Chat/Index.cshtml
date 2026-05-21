@@ -1,0 +1,407 @@
+﻿@model List<RVASS.Models.User>
+
+<div class="container-fluid">
+
+    <div class="row vh-100">
+
+        <div class="col-3 bg-dark text-white p-3">
+
+            <h3>
+                Users
+            </h3>
+
+            <input type="text"
+                   id="searchUser"
+                   class="form-control mb-3"
+                   placeholder="Search users..." />
+
+            <hr />
+
+            @foreach (var item in ViewBag.UsersWithMessages)
+            {
+                var user = item.User;
+
+                var lastMessage = item.LastMessage;
+
+                <button class="btn btn-dark w-100 mb-2 text-start user-item"
+                        id="user-@user.Id"
+                        onclick="selectUser(
+                @user.Id,
+                '@user.Username')">
+
+                    <div class="d-flex justify-content-between">
+
+                        <div>
+
+                            <div>
+
+                                @user.Username
+
+                                @if (user.IsOnline)
+                                {
+                                    <span class="text-success">
+                                        ●
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-danger">
+                                        ●
+                                    </span>
+                                }
+
+                        </div>
+
+                        <small class="text-light">
+
+                            @(lastMessage != null
+                                                        ? lastMessage.Content
+                                                        : "No messages")
+
+                        </small>
+
+                        </div>
+
+                    </div>
+
+                </button>
+            }
+
+        </div>
+
+        <div class="col-9 d-flex flex-column">
+
+            <div class="bg-primary text-white p-3">
+
+                <h4 id="chatWith">
+                    Select user
+                </h4>
+
+            </div>
+
+            <div id="messages"
+                 class="flex-grow-1 p-3"
+                 style="
+                    overflow:auto;
+                    background:#e5ddd5;">
+            </div>
+
+            <div id="typing"
+                    style="
+                    height:20px;
+                    margin-left:10px;
+                    color:gray;">
+            </div>
+
+            <div class="p-3 border-top">
+
+                <div class="input-group">
+
+                    <input type="text"
+                           id="messageInput"
+                           class="form-control"
+                           placeholder="Type message..." />
+
+                    <button class="btn btn-primary"
+                            onclick="sendMessage()">
+
+                        Send
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+
+<script>
+
+    document
+    .getElementById(
+        "messageInput")
+    .addEventListener(
+        "input",
+        function()
+        {
+            connection.invoke(
+                "UserTyping",
+                selectedUserId,
+                currentUser);
+        });
+
+    let selectedUserId = 0;
+
+    let selectedUsername = "";
+
+    const currentUser =
+        "@ViewBag.CurrentUser";
+
+    const currentUserId =
+        parseInt("@ViewBag.CurrentUserId");
+
+    async function selectUser(
+        id,
+        username)
+    {
+        document
+            .querySelectorAll(".user-item")
+            .forEach(x =>
+            {
+                x.classList.remove(
+                    "border",
+                    "border-primary");
+            });
+
+        document
+            .getElementById(
+                `user-${id}`)
+            .classList.add(
+                "border",
+                "border-primary");
+
+        selectedUserId = id;
+
+        selectedUsername = username;
+
+        document.getElementById(
+            "chatWith").innerText =
+            "Chat with " + username;
+
+        const response =
+            await fetch(
+                `/Chat/GetMessages?otherUserId=${id}`);
+
+        const messages =
+            await response.json();
+
+        document
+            .getElementById(
+                "messages")
+            .innerHTML = "";
+
+        messages.forEach(m =>
+        {
+            let mine =
+                m.senderId == currentUserId;
+
+            let html =
+                `<div class="
+                    d-flex
+                    ${mine ? 'justify-content-end' : 'justify-content-start'}
+                    mb-2">
+
+                        <div class="
+                            p-2
+                            rounded
+                            ${mine ? 'bg-primary text-white' : 'bg-light'}"
+                            style="
+                                max-width:300px;
+                                box-shadow:0 2px 5px rgba(0,0,0,0.1)">
+
+                            ${m.content}
+
+                            <div style="
+                                font-size:12px;
+                                opacity:0.7;
+                                margin-top:5px;">
+
+                                ${new Date(m.sentAt)
+                                    .toLocaleTimeString()}
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>`;
+
+            document
+                .getElementById(
+                    "messages")
+                .innerHTML += html;
+
+            scrollToBottom();
+        });
+
+        document
+            .getElementById(
+                `user-${id}`)
+            .querySelectorAll(".badge")
+            .forEach(x => x.remove());
+
+    }
+
+    const connection =
+        new signalR.HubConnectionBuilder()
+            .withUrl(
+                "/chatHub?userId=" +
+                currentUserId)
+            .build();
+
+    connection.start();
+
+    connection.on(
+        "ReceiveMessage",
+        function(sender, message)
+        {
+            let mine =
+                sender == currentUser;
+
+            let html =
+                `<div class="
+                    d-flex
+                    ${mine ? 'justify-content-end' : 'justify-content-start'}
+                    mb-2">
+
+                    <div class="
+                        p-2
+                        rounded
+                        ${mine ? 'bg-primary text-white' : 'bg-light'}"
+                        style="
+                            max-width:300px;
+                            box-shadow:0 2px 5px rgba(0,0,0,0.1)">
+
+                        ${message}
+
+                    </div>
+
+                </div>`;
+
+                if (sender != selectedUsername)
+                {
+                    const btn =
+                        [...document.querySelectorAll(
+                            ".user-item")]
+                        .find(x =>
+                            x.innerText.includes(sender));
+
+                    if (btn)
+                    {
+                        btn.innerHTML +=
+                            ` <span class="badge bg-danger">
+                                New
+                              </span>`;
+                    }
+                }
+
+            document
+                .getElementById(
+                    "messages")
+                .innerHTML += html;
+        });
+
+    connection.on(
+    "ShowTyping",
+    function(username)
+    {
+        document
+            .getElementById(
+                "typing")
+            .innerText =
+            username + " is typing...";
+
+        setTimeout(() =>
+        {
+            document
+                .getElementById(
+                    "typing")
+                .innerText = "";
+        }, 1000);
+    });
+
+        function sendMessage()
+    {
+        const message =
+            document.getElementById("messageInput").value;
+
+        
+        const html =
+            `<div class="d-flex justify-content-end mb-2">
+                <div class="p-2 rounded bg-primary text-white"
+                     style="
+                        max-width:300px;
+                        box-shadow:0 2px 5px rgba(0,0,0,0.1)">
+                    ${message}
+                </div>
+            </div>`;
+
+        document.getElementById("messages").innerHTML += html;
+
+        scrollToBottom();
+
+        connection.invoke(
+            "SendPrivateMessage",
+            currentUserId,
+            currentUser,
+            selectedUserId,
+            message);
+
+        document.getElementById("messageInput").value = "";
+    }
+
+        function scrollToBottom()
+    {
+        const messages =
+            document.getElementById(
+                "messages");
+
+        messages.scrollTop =
+            messages.scrollHeight;
+    }
+
+    document
+    .getElementById(
+        "searchUser")
+    .addEventListener(
+        "keyup",
+        function()
+        {
+            const value =
+                this.value
+                    .toLowerCase();
+
+            const users =
+                document
+                    .querySelectorAll(
+                        ".user-item");
+
+            users.forEach(user =>
+            {
+                if (user.innerText
+                    .toLowerCase()
+                    .includes(value))
+                {
+                    user.style.display =
+                        "block";
+                }
+                else
+                {
+                    user.style.display =
+                        "none";
+                }
+            });
+        });
+
+    document
+    .getElementById(
+        "messageInput")
+    .addEventListener(
+        "keypress",
+        function(e)
+        {
+            if (e.key === "Enter")
+            {
+                sendMessage();
+            }
+        });
+
+
+</script>
